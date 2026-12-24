@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Рассадка гостей</title>
+<meta name="claude:search" content="Свадебная рассадка гостей: схема зала с 20 столами и столом артистов, по 12 мест. После входа можно нажать на стол, вписать имена и найти гостя. Голубой стиль.">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Nunito+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eaf5fd;--card:#fff;--ink:#123a5e;--blue:#2f86c8;--sky:#bfe0f6;--deep:#1c5d94}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0c1d2c;--card:#142c42;--ink:#e3f2fd;--blue:#5aaeea;--sky:#24496a;--deep:#1c5d94;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0c1d2c;--card:#142c42;--ink:#e3f2fd;--blue:#5aaeea;--sky:#24496a;--deep:#1c5d94;color-scheme:dark}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:inherit}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px "Nunito Sans",sans-serif}
+h1,h2{font-family:"Cormorant Garamond",serif;margin:0 0 12px}
+main{max-width:900px;margin:auto;padding:16px}
+input,button{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--blue);background:var(--card);color:var(--ink);width:100%}
+button{background:var(--deep);color:#fff;cursor:pointer}
+#login{max-width:340px;margin:12vh auto;padding:24px;background:var(--card);border-radius:20px;display:grid;gap:12px;text-align:center}
+.scroll{overflow-x:auto}
+#map{position:relative;width:100%;min-width:600px;aspect-ratio:1;background:var(--card);border:2px solid var(--sky);border-radius:14px;container-type:inline-size}
+#map>*{position:absolute}
+.zone{display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--sky);border-radius:8px;font-size:2.1cqw;text-align:center}
+.dark{background:var(--deep);color:#fff}
+#map .t{width:9%;aspect-ratio:1;padding:0;border-radius:50%;translate:-50% -50%;background:var(--card);color:var(--ink);border:.7cqw dotted var(--blue);font-weight:700;font-size:2.3cqw;line-height:1}
+.t small{display:block;font-weight:400;font-size:1.3cqw}
+.t .tn{max-width:7cqw;margin:auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#map .t.has{background:var(--sky)}#map .t.hit{background:var(--deep);color:#fff}
+dialog{background:var(--card);color:var(--ink);border:2px solid var(--blue);border-radius:16px;width:min(380px,94vw)}
+dialog label{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+dialog label span{width:22px;text-align:right}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.bar input{flex:1;min-width:200px;width:auto}
+li{margin:4px 0}
+</style>
+</head>
+<body>
+<main>
+<form id="login">
+<h1>Рассадка гостей</h1>
+<input id="u" placeholder="Логин" autocomplete="username" autocapitalize="off">
+<input id="p" type="password" placeholder="Пароль" autocomplete="current-password">
+<button>Войти</button>
+<div id="err" role="alert"></div>
+</form>
+<section id="app" hidden>
+<h1>Рассадка гостей</h1>
+<p id="status">Загрузка…</p>
+<div class="bar"><input id="q" type="search" placeholder="Найти гостя по имени"></div>
+<div class="scroll"><div id="map"></div></div>
+<h2 style="margin-top:20px">Список по столам</h2>
+<div id="list"></div>
+</section>
+</main>
+<dialog id="dlg"><h2 id="dt"></h2><input id="tn" maxlength="40" placeholder="Название стола" aria-label="Название стола" style="margin-bottom:12px"><div id="seats"></div><button id="close">Готово</button></dialog>
+<script>
+const $=id=>document.getElementById(id),map=$('map');
+const data={},btn={},KEY='rassadka';
+let db=null,ready=false,cur=null,timers={};
+const titles={};
+const name=id=>(id==='a'?'Стол артистов':'Стол '+id)+(titles[id]?' «'+titles[id]+'»':'');
+function zone(x,y,w,h,text,dark){const d=document.createElement('div');d.className='zone'+(dark?' dark':'');d.style.cssText=`left:${x}%;top:${y}%;width:${w}%;height:${h}%`;d.textContent=text;map.append(d)}
+zone(2,2,96,5.5,'LED-экран во всю стену',1);zone(27.5,9,31,8,'Жених и невеста');zone(29.5,20,27,61,'Танцпол (LED-экран)',1);zone(29.5,85.5,27,11,'Артисты',1);zone(68,91,14,8,'Вход');zone(86.5,16.5,11.5,68,'');zone(86.5,17,11.5,3,'Балкон');
+const pos={1:[7.6,22.5],2:[21.6,29],3:[7.6,36],4:[21.6,42.5],5:[7.6,49],6:[21.6,56],7:[7.6,62.5],8:[7.6,76],a:[7.6,89],9:[63.3,32.5],10:[77.5,28],11:[92.3,25],12:[63.3,50.5],13:[77.5,46],14:[92.3,38],15:[63.3,68],16:[77.5,64],17:[92.3,51.5],18:[92.3,65],19:[77.5,82],20:[92.3,78]};
+for(const id in pos){data[id]=Array(12).fill('');const b=document.createElement('button');b.type='button';b.className='t';b.style.left=pos[id][0]+'%';b.style.top=pos[id][1]+'%';b.onclick=()=>open(id);btn[id]=b;map.append(b)}
+function draw(){
+const q=$('q').value.trim().toLowerCase(),list=$('list');list.textContent='';let total=0;
+for(const id of [...Array(20)].map((_,i)=>String(i+1)).concat('a')){
+const g=data[id].filter(n=>n.trim()),b=btn[id];total+=g.length;
+b.innerHTML=(id==='a'?'Арт.':id)+`<small>${g.length}/12</small>`;
+if(titles[id]){const e=document.createElement('small');e.className='tn';e.textContent=titles[id];b.append(e)}
+b.classList.toggle('has',g.length>0);
+b.classList.toggle('hit',!!q&&g.some(n=>n.toLowerCase().includes(q)));
+b.setAttribute('aria-label',name(id)+', гостей: '+g.length);
+if(g.length&&(!q||g.some(n=>n.toLowerCase().includes(q)))){const p=document.createElement('p');const s=document.createElement('b');s.textContent=name(id)+': ';p.append(s,g.join(', '));list.append(p)}
+}
+if(!list.firstChild)list.textContent=q?'Гость не найден.':'Пока пусто. Нажмите на стол и впишите имена.';
+if(ready)$('status').textContent=`Гостей: ${total} из 252`+(db?'':'. Сохраняется только в этом браузере');
+}
+function open(id){
+cur=id;$('dt').textContent=name(id);const box=$('seats');box.textContent='';
+data[id].forEach((v,i)=>{const l=document.createElement('label'),s=document.createElement('span'),n=document.createElement('input');s.textContent=i+1;n.value=v;n.maxLength=60;n.disabled=!ready;n.oninput=()=>{data[id][i]=n.value;draw();clearTimeout(timers[id]);timers[id]=setTimeout(()=>save(id),600)};l.append(s,n);box.append(l)});
+const t=$('tn');t.value=titles[id]||'';t.disabled=!ready;t.oninput=()=>{titles[id]=t.value;$('dt').textContent=name(id);draw();clearTimeout(timers[id]);timers[id]=setTimeout(()=>save(id),600)};
+$('dlg').showModal();
+}
+async function save(id){
+try{if(db)await db.doc('tables/t'+id).set({names:data[id],title:titles[id]||''});else localStorage.setItem(KEY,JSON.stringify({...data,_t:titles}))}
+catch(e){$('status').textContent='Не удалось сохранить. Проверьте интернет и измените имя ещё раз.'}
+}
+async function load(){
+db=window.claude?await claude.use('db'):null;
+if(db){db.collection('tables').onSnapshot(s=>{s.docs.forEach(d=>{const id=d.id.slice(1),n=d.data().names;if(data[id]&&Array.isArray(n)){data[id]=data[id].map((_,i)=>String(n[i]||''));titles[id]=String(d.data().title||'');if(cur===id&&document.activeElement!==$('tn')){$('tn').value=titles[id];$('dt').textContent=name(id)}if(cur===id&&$('dlg').open)$('seats').querySelectorAll('input').forEach((el,i)=>{if(el!==document.activeElement)el.value=data[id][i]})}});if(!s.metadata?.fromCache)enable();draw()},()=>{$('status').textContent='Не удалось загрузить список. Обновите страницу.'})}
+else{try{Object.assign(data,JSON.parse(localStorage.getItem(KEY))||{});Object.assign(titles,data._t);delete data._t}catch(e){}enable();draw()}
+}
+function enable(){ready=true;$('tn').disabled=false;$('seats').querySelectorAll('input').forEach(e=>e.disabled=false)}
+$('login').onsubmit=e=>{e.preventDefault();if($('u').value.trim()==='Admin'&&$('p').value==='krmvxafsiz'){$('login').hidden=true;$('app').hidden=false;draw();load()}else $('err').textContent='Неверный логин или пароль.'};
+$('q').oninput=draw;
+$('close').onclick=()=>$('dlg').close();
+</script>
+</body>
+</html>
